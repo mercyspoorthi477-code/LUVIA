@@ -40,6 +40,11 @@ const articleSchema = new mongoose.Schema(
     image:{
         type:String,
         required:true
+    },
+
+    videoLink:{
+        type:String,
+        default:""
     }
 
 },

@@ -72,7 +72,7 @@ const PeriodTracker = () => {
 
     fetchPeriods();
 
-  },[]);
+  },[user]);
 
 
 
@@ -84,26 +84,15 @@ const PeriodTracker = () => {
 
     try{
 
-
-      const id = user?._id || user?.id;
-
-
-      if(!id){
-
+      // No userId in URL — backend derives identity from JWT token
+      if(!user){
         setLoading(false);
         return;
-
       }
 
-
-
-      const res = await API.get(
-        `/period/${id}`
-      );
-
+      const res = await API.get("/period");
 
       setPeriods(res.data);
-
 
 
     }
@@ -133,16 +122,27 @@ const PeriodTracker = () => {
 
     e.preventDefault();
 
+    if (!formData.startDate || !formData.endDate) {
+      alert("Please select both start date and end date.");
+      return;
+    }
+
+    if (new Date(formData.endDate) < new Date(formData.startDate)) {
+      alert("End date cannot be earlier than start date.");
+      return;
+    }
+
+    const userId = user?._id || user?.id;
+    if (!userId) {
+      alert("Please sign in to log a period.");
+      return;
+    }
 
 
     try{
 
 
       const data={
-
-
-        user:user._id || user.id,
-
 
         startDate:formData.startDate,
 
@@ -259,96 +259,45 @@ const PeriodTracker = () => {
 
 
   // Calculate cycle phase
+  const getPhase = (date) => {
+    if (!periods || periods.length === 0) return "";
 
+    const dateObj = new Date(date);
+    const curYMD = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}`;
 
-  const getPhase=(date)=>{
+    for (let cycle of periods) {
+      const startObj = new Date(cycle.startDate);
+      const endObj = new Date(cycle.endDate);
 
+      const startYMD = `${startObj.getFullYear()}-${String(startObj.getMonth() + 1).padStart(2, "0")}-${String(startObj.getDate()).padStart(2, "0")}`;
+      const endYMD = `${endObj.getFullYear()}-${String(endObj.getMonth() + 1).padStart(2, "0")}-${String(endObj.getDate()).padStart(2, "0")}`;
 
-    for(let cycle of periods){
-
-
-
-      const start =
-      new Date(cycle.startDate);
-
-
-
-      const current =
-      new Date(date);
-
-
-
-      const difference =
-      Math.floor(
-
-        (current-start)
-
-        /
-
-        (1000*60*60*24)
-
-      );
-
-
-
-
-
-      if(
-        difference>=0 &&
-        difference<=5
-      ){
-
+      // Period days: exact range from startDate to endDate inclusive
+      if (curYMD >= startYMD && curYMD <= endYMD) {
         return "period";
-
       }
 
+      // Difference in calendar days from period start
+      const curMidnight = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
+      const startMidnight = new Date(startObj.getFullYear(), startObj.getMonth(), startObj.getDate()).getTime();
+      const difference = Math.floor((curMidnight - startMidnight) / (1000 * 60 * 60 * 24));
 
+      const cycleLen = Number(user?.cycleLength) || 28;
 
-
-
-      if(
-        difference>5 &&
-        difference<=13
-      ){
-
-        return "follicular";
-
+      if (difference > 0 && difference < cycleLen) {
+        if (curYMD > endYMD && difference <= 13) {
+          return "follicular";
+        }
+        if (difference >= 14 && difference <= 16) {
+          return "ovulation";
+        }
+        if (difference >= 17 && difference <= cycleLen) {
+          return "luteal";
+        }
       }
-
-
-
-
-
-      if(
-        difference>13 &&
-        difference<=16
-      ){
-
-        return "ovulation";
-
-      }
-
-
-
-
-
-      if(
-        difference>16 &&
-        difference<=28
-      ){
-
-        return "luteal";
-
-      }
-
-
-
     }
 
-
-
     return "";
-
   };
 
 

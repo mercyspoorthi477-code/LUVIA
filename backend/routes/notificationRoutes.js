@@ -1,54 +1,32 @@
 const express = require("express");
-
 const router = express.Router();
-
+const { protect } = require("../middleware/authMiddleware");
 
 const {
-
-addNotification,
-getUserNotifications,
-getCaregiverNotifications,
-markAsRead,
-deleteNotification
-
+  addNotification,
+  getUserNotifications,
+  getCaregiverNotifications,
+  markAsRead,
+  markAllAsRead,
+  deleteNotification,
 } = require("../controllers/notificationController");
 
+// Create notification
+router.post("/add", protect, addNotification);
 
+// User notifications
+router.get("/user/:userId", protect, getUserNotifications);
+router.get("/user", protect, getUserNotifications);
 
-// create notification
-router.post(
-"/add",
-addNotification
-);
+// Caregiver notifications
+router.get("/caregiver/:caregiverId", protect, getCaregiverNotifications);
 
+// Mark read
+router.put("/read-all", protect, markAllAsRead);
+router.put("/read-all/:userId", protect, markAllAsRead);
+router.put("/read/:id", protect, markAsRead);
 
-// user notifications
-router.get(
-"/user/:userId",
-getUserNotifications
-);
-
-
-// caregiver notifications
-router.get(
-"/caregiver/:caregiverId",
-getCaregiverNotifications
-);
-
-
-// mark read
-router.put(
-"/read/:id",
-markAsRead
-);
-
-
-// delete
-router.delete(
-"/delete/:id",
-deleteNotification
-);
-
-
+// Delete
+router.delete("/delete/:id", protect, deleteNotification);
 
 module.exports = router;

@@ -1,6 +1,6 @@
 const express = require("express");
-
 const router = express.Router();
+const { protect } = require("../middleware/authMiddleware");
 
 const {
   addCaregiver,
@@ -9,16 +9,16 @@ const {
   deleteCaregiver,
 } = require("../controllers/caregiverController");
 
-// Add Caregiver
-router.post("/add", addCaregiver);
+// Add Caregiver (protected)
+router.post("/add", protect, addCaregiver);
 
-// Get All Caregivers
-router.get("/", getCaregivers);
+// Get All Caregivers for logged-in user (protected)
+router.get("/", protect, getCaregivers);
 
-// Update Caregiver
-router.put("/update/:id", updateCaregiver);
+// Update Caregiver (protected)
+router.put("/update/:id", protect, updateCaregiver);
 
-// Delete Caregiver
-router.delete("/delete/:id", deleteCaregiver);
+// Delete Caregiver (protected)
+router.delete("/delete/:id", protect, deleteCaregiver);
 
 module.exports = router;

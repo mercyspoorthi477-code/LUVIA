@@ -3,8 +3,8 @@ const Caregiver = require("../models/Caregiver");
 // Add Caregiver
 const addCaregiver = async (req, res) => {
   try {
+    const userId = req.user ? req.user._id : req.body.userId;
     const {
-      userId,
       caregiverName,
       relationship,
       email,
@@ -14,28 +14,33 @@ const addCaregiver = async (req, res) => {
       shareMood,
     } = req.body;
 
+    if (!userId) {
+      return res.status(401).json({
+        message: "User not authenticated.",
+      });
+    }
+
     // Validate required fields
     if (
-      !userId ||
       !caregiverName ||
       !relationship ||
       !email ||
       !phone
     ) {
       return res.status(400).json({
-        message: "All required fields must be provided.",
+        message: "All required fields (caregiverName, relationship, email, phone) must be provided.",
       });
     }
 
     const caregiver = await Caregiver.create({
       userId,
-      caregiverName,
-      relationship,
-      email,
-      phone,
-      shareCycle,
-      shareEmergency,
-      shareMood,
+      caregiverName: caregiverName.trim(),
+      relationship: relationship.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      shareCycle: Boolean(shareCycle),
+      shareEmergency: Boolean(shareEmergency),
+      shareMood: Boolean(shareMood),
     });
 
     res.status(201).json({
@@ -49,10 +54,17 @@ const addCaregiver = async (req, res) => {
   }
 };
 
-// Get All Caregivers
+// Get All Caregivers for the logged-in user
 const getCaregivers = async (req, res) => {
   try {
-    const caregivers = await Caregiver.find();
+    const userId = req.user ? req.user._id : req.query.userId;
+    if (!userId) {
+      return res.status(401).json({
+        message: "User not authenticated.",
+      });
+    }
+
+    const caregivers = await Caregiver.find({ userId }).sort({ createdAt: -1 });
 
     res.status(200).json(caregivers);
   } catch (error) {
@@ -65,13 +77,8 @@ const getCaregivers = async (req, res) => {
 // Update Caregiver
 const updateCaregiver = async (req, res) => {
   try {
-    const caregiver = await Caregiver.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      {
-        new: true,
-      }
-    );
+    const userId = req.user ? req.user._id : req.body.userId;
+    const caregiver = await Caregiver.findById(req.params.id);
 
     if (!caregiver) {
       return res.status(404).json({
@@ -79,9 +86,24 @@ const updateCaregiver = async (req, res) => {
       });
     }
 
+    if (userId && caregiver.userId.toString() !== userId.toString()) {
+      return res.status(403).json({
+        message: "Unauthorized: You can only update your own caregivers.",
+      });
+    }
+
+    const updated = await Caregiver.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
     res.status(200).json({
       message: "Caregiver updated successfully.",
-      caregiver,
+      caregiver: updated,
     });
   } catch (error) {
     res.status(500).json({
@@ -93,13 +115,22 @@ const updateCaregiver = async (req, res) => {
 // Delete Caregiver
 const deleteCaregiver = async (req, res) => {
   try {
-    const caregiver = await Caregiver.findByIdAndDelete(req.params.id);
+    const userId = req.user ? req.user._id : req.query.userId;
+    const caregiver = await Caregiver.findById(req.params.id);
 
     if (!caregiver) {
       return res.status(404).json({
         message: "Caregiver not found.",
       });
     }
+
+    if (userId && caregiver.userId.toString() !== userId.toString()) {
+      return res.status(403).json({
+        message: "Unauthorized: You can only delete your own caregivers.",
+      });
+    }
+
+    await Caregiver.findByIdAndDelete(req.params.id);
 
     res.status(200).json({
       message: "Caregiver deleted successfully.",

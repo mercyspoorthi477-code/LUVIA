@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   Smile,
@@ -11,7 +11,8 @@ import {
   TrendingUp,
   Send,
   CheckCircle2,
-  BookOpen
+  BookOpen,
+  AlertCircle
 } from 'lucide-react';
 import api from '../services/api';
 import GlassCard from '../components/GlassCard';
@@ -24,6 +25,8 @@ const MoodTracker = () => {
   const [triggers, setTriggers] = useState(['Good Sleep', 'Moon Glow']);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
+  const [logs, setLogs] = useState([]);
 
   const moodOptions = [
     { name: 'Happy', icon: Smile, color: 'text-amber-300', bg: 'bg-amber-400/20 border-amber-400/40', emoji: '✨' },
@@ -38,6 +41,19 @@ const MoodTracker = () => {
     'Good Sleep', 'Work Stress', 'Exercise', 'Healthy Meal', 'Period Cramps', 'Caffeine', 'Solitude', 'Social Time'
   ];
 
+  const fetchMoods = async () => {
+    try {
+      const res = await api.get('/mood');
+      setLogs(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.warn('Failed to load mood logs:', err.message);
+    }
+  };
+
+  useEffect(() => {
+    fetchMoods();
+  }, []);
+
   const toggleTrigger = (trig) => {
     if (triggers.includes(trig)) {
       setTriggers(triggers.filter(t => t !== trig));
@@ -49,9 +65,10 @@ const MoodTracker = () => {
   const handleSubmitMood = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setError('');
 
     try {
-      await api.post('/mood', {
+      const res = await api.post('/mood', {
         mood: selectedMood,
         intensity,
         note,
@@ -60,20 +77,33 @@ const MoodTracker = () => {
       });
       setLoading(false);
       setSubmitted(true);
+      setNote('');
+      if (res.data?.mood) {
+        setLogs((prev) => [res.data.mood, ...prev]);
+      } else {
+        fetchMoods();
+      }
       setTimeout(() => setSubmitted(false), 4000);
     } catch (err) {
       setLoading(false);
-      // Even if offline, state updates smoothly via mock interceptor
-      setSubmitted(true);
+      setError(err.response?.data?.message || 'Failed to record mood entry. Please try again.');
     }
   };
 
-  const pastLogs = [
-    { date: 'Today, 9:30 AM', mood: 'Calm', intensity: 8, icon: '😌', note: 'Feeling centered after morning meditation.' },
-    { date: 'Yesterday, 8:15 PM', mood: 'Happy', intensity: 9, icon: '✨', note: 'Had a wonderful stroll under the moon.' },
-    { date: 'July 20, 2026', mood: 'Tired', intensity: 5, icon: '😴', note: 'Early luteal phase fatigue.' },
-    { date: 'July 19, 2026', mood: 'Energetic', intensity: 9, icon: '⚡', note: 'Ovulation energy peak!' },
-  ];
+  const totalLogs = logs.length;
+  const calmCount = logs.filter((l) => l.mood === 'Calm').length;
+  const happyCount = logs.filter((l) => l.mood === 'Happy').length;
+  const tiredCount = logs.filter((l) => l.mood === 'Tired').length;
+
+  const calmPct = totalLogs > 0 ? Math.round((calmCount / totalLogs) * 100) : (totalLogs === 0 ? 65 : 0);
+  const happyPct = totalLogs > 0 ? Math.round((happyCount / totalLogs) * 100) : (totalLogs === 0 ? 25 : 0);
+  const tiredPct = totalLogs > 0 ? Math.round((tiredCount / totalLogs) * 100) : (totalLogs === 0 ? 10 : 0);
+
+  const dominantMoodText = totalLogs > 0
+    ? (calmPct >= happyPct && calmPct >= tiredPct
+        ? 'Calm & Serene'
+        : (happyPct >= tiredPct ? 'Happy & Joyful' : 'Rest Needed'))
+    : 'Calm & Serene';
 
   return (
     <div className="min-h-screen text-white pt-24 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
@@ -106,6 +136,17 @@ const MoodTracker = () => {
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Mood entry recorded successfully under your current lunar cycle!</span>
+              </motion.div>
+            )}
+
+            {error && (
+              <motion.div
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-4 rounded-2xl bg-red-500/15 border border-red-500/40 text-xs text-red-300 font-semibold flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4" />
+                <span>{error}</span>
               </motion.div>
             )}
 
@@ -222,37 +263,37 @@ const MoodTracker = () => {
             </h3>
 
             <p className="text-xs text-[#CBD5E1]">
-              Your dominant mood this week is <strong className="text-[#67E8F9]">Calm & Serene</strong> (65%), aligned with your Ovulatory phase.
+              Your dominant mood is <strong className="text-[#67E8F9]">{dominantMoodText}</strong>{totalLogs > 0 ? ` (${Math.max(calmPct, happyPct, tiredPct)}%)` : ''}.
             </p>
 
             <div className="space-y-2 pt-2">
               <div>
                 <div className="flex justify-between text-[10px] text-[#CBD5E1] mb-1">
                   <span>Calm / Peace</span>
-                  <span>65%</span>
+                  <span>{calmPct}%</span>
                 </div>
                 <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                  <div className="h-full bg-[#67E8F9] rounded-full" style={{ width: '65%' }} />
+                  <div className="h-full bg-[#67E8F9] rounded-full transition-all duration-500" style={{ width: `${calmPct}%` }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-[10px] text-[#CBD5E1] mb-1">
                   <span>Happy / Joyful</span>
-                  <span>25%</span>
+                  <span>{happyPct}%</span>
                 </div>
                 <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                  <div className="h-full bg-amber-300 rounded-full" style={{ width: '25%' }} />
+                  <div className="h-full bg-amber-300 rounded-full transition-all duration-500" style={{ width: `${happyPct}%` }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-[10px] text-[#CBD5E1] mb-1">
                   <span>Tired / Rest Needed</span>
-                  <span>10%</span>
+                  <span>{tiredPct}%</span>
                 </div>
                 <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                  <div className="h-full bg-[#B794F4] rounded-full" style={{ width: '10%' }} />
+                  <div className="h-full bg-[#B794F4] rounded-full transition-all duration-500" style={{ width: `${tiredPct}%` }} />
                 </div>
               </div>
             </div>
@@ -263,21 +304,52 @@ const MoodTracker = () => {
             <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
               <BookOpen className="w-4 h-4 text-[#67E8F9]" />
               <span>Recent Journal Logs</span>
+              {logs.length > 0 && (
+                <span className="text-[10px] bg-[#67E8F9]/20 text-[#67E8F9] px-2 py-0.5 rounded-full font-bold ml-auto">
+                  {logs.length}
+                </span>
+              )}
             </h3>
 
-            <div className="space-y-3">
-              {pastLogs.map((log, idx) => (
-                <div key={idx} className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-white flex items-center gap-1.5">
-                      <span>{log.icon}</span>
-                      <span>{log.mood}</span>
-                    </span>
-                    <span className="text-[10px] text-slate-400">{log.date}</span>
-                  </div>
-                  <p className="text-[11px] text-[#CBD5E1] italic">"{log.note}"</p>
-                </div>
-              ))}
+            <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+              {logs.length === 0 ? (
+                <p className="text-xs text-[#CBD5E1] italic py-2">
+                  No mood entries recorded yet. Record your feelings today to start your journal!
+                </p>
+              ) : (
+                logs.map((log) => {
+                  const opt = moodOptions.find((m) => m.name === log.mood);
+                  const icon = opt ? opt.emoji : '✨';
+                  const formattedDate = new Date(log.date || log.createdAt).toLocaleDateString('en-US', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  });
+                  return (
+                    <div key={log._id || log.id} className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-white flex items-center gap-1.5">
+                          <span>{icon}</span>
+                          <span>{log.mood}</span>
+                          <span className="text-[10px] text-[#67E8F9] font-normal">({log.intensity}/10)</span>
+                        </span>
+                        <span className="text-[10px] text-slate-400">{formattedDate}</span>
+                      </div>
+                      {log.note && <p className="text-[11px] text-[#CBD5E1] italic">"{log.note}"</p>}
+                      {log.triggers && log.triggers.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {log.triggers.map((t, idx) => (
+                            <span key={idx} className="text-[9px] bg-white/5 text-[#CBD5E1] px-2 py-0.5 rounded-full border border-white/10">
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </GlassCard>
 

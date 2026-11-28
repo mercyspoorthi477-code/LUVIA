@@ -6,13 +6,18 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
 
   const [user, setUser] = useState(() => {
-
     const savedUser = localStorage.getItem("luvia_user");
-
-    return savedUser
-      ? JSON.parse(savedUser)
-      : null;
-
+    if (!savedUser) return null;
+    try {
+      const parsed = JSON.parse(savedUser);
+      if (parsed) {
+        if (parsed._id && !parsed.id) parsed.id = parsed._id;
+        if (parsed.id && !parsed._id) parsed._id = parsed.id;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
   });
 
 
@@ -93,9 +98,12 @@ export const AuthProvider = ({ children }) => {
 
 
 
-      // Convert MongoDB _id to frontend id
-      if (userData._id) {
+      // Normalize MongoDB _id and id
+      if (userData._id && !userData.id) {
         userData.id = userData._id;
+      }
+      if (userData.id && !userData._id) {
+        userData._id = userData.id;
       }
 
 
@@ -159,10 +167,11 @@ export const AuthProvider = ({ children }) => {
 
 
 
-      if(userData._id){
-
+      if (userData._id && !userData.id) {
         userData.id = userData._id;
-
+      }
+      if (userData.id && !userData._id) {
+        userData._id = userData.id;
       }
 
 
@@ -237,30 +246,27 @@ export const AuthProvider = ({ children }) => {
 
 
 
-  const updateCycleData = (updatedFields)=>{
-
-
-    setUser(prev=>{
-
-
+  const updateCycleData = async (updatedFields) => {
+    setUser((prev) => {
       const updated = {
         ...prev,
-        ...updatedFields
+        ...updatedFields,
       };
+      if (updated._id && !updated.id) updated.id = updated._id;
+      if (updated.id && !updated._id) updated._id = updated.id;
 
-
-      localStorage.setItem(
-        "luvia_user",
-        JSON.stringify(updated)
-      );
-
-
+      localStorage.setItem("luvia_user", JSON.stringify(updated));
       return updated;
-
-
     });
 
-
+    try {
+      const userId = user?._id || user?.id;
+      if (userId) {
+        await api.put(`/user/cycle/${userId}`, updatedFields);
+      }
+    } catch (err) {
+      console.warn("Failed to sync cycle data to backend:", err.message);
+    }
   };
 
 

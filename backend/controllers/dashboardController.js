@@ -1,10 +1,27 @@
+
 const User = require("../models/User");
 const Period = require("../models/Period");
+const Notification = require("../models/Notification");
+const Mood = require("../models/Mood");
 
 const getDashboard = async (req, res) => {
   try {
-    const { userId } = req.params;
+    // Always use the authenticated user's identity from JWT
+    const authUserId = req.user._id;
 
+    // Check whether the requested userId belongs to the logged-in user
+    if (
+      req.params.userId &&
+      req.params.userId.toString() !== authUserId.toString()
+    ) {
+      return res.status(403).json({
+        message: "Forbidden: Cannot access another user's dashboard",
+      });
+    }
+
+    const userId = authUserId;
+
+    // Get user details
     const user = await User.findById(userId).select("-password");
 
     if (!user) {
@@ -13,16 +30,38 @@ const getDashboard = async (req, res) => {
       });
     }
 
-    const latestPeriod = await Period.findOne({ user: userId }).sort({
+    // Get latest period
+    const latestPeriod = await Period.findOne({
+      user: userId,
+    }).sort({
       startDate: -1,
     });
 
+    // Get latest mood
+    const latestMood = await Mood.findOne({
+      user: userId,
+    }).sort({
+      date: -1,
+    });
+
+    // Get latest period entry containing symptoms
+    const latestSymptoms = await Period.findOne({
+      user: userId,
+      symptoms: { $exists: true, $ne: [] },
+    }).sort({
+      startDate: -1,
+    });
+
+    // Calculate period predictions
     let prediction = null;
 
-    if (latestPeriod) {
+    const effectiveLastPeriod =
+      latestPeriod?.startDate || user.lastPeriodDate;
+
+    if (effectiveLastPeriod) {
       const cycle = user.cycleLength || 28;
 
-      const nextPeriod = new Date(latestPeriod.startDate);
+      const nextPeriod = new Date(effectiveLastPeriod);
       nextPeriod.setDate(nextPeriod.getDate() + cycle);
 
       const ovulation = new Date(nextPeriod);
@@ -44,6 +83,7 @@ const getDashboard = async (req, res) => {
       };
     }
 
+    // Dashboard notifications
     const notifications = [
       "🌙 Track your health daily.",
       "💧 Drink enough water.",
@@ -51,6 +91,7 @@ const getDashboard = async (req, res) => {
       "😴 Get enough sleep.",
     ];
 
+    // Hospitals
     const hospitals = [
       {
         name: "Apollo Hospital",
@@ -66,6 +107,7 @@ const getDashboard = async (req, res) => {
       },
     ];
 
+    // Product reviews
     const padReviews = [
       {
         name: "Whisper Ultra",
@@ -87,6 +129,7 @@ const getDashboard = async (req, res) => {
       },
     ];
 
+    // Diet suggestions
     const diet = [
       "Spinach",
       "Banana",
@@ -97,6 +140,7 @@ const getDashboard = async (req, res) => {
       "Orange Juice",
     ];
 
+    // Health facts
     const facts = [
       "The average menstrual cycle is 28 days.",
       "Hydration helps reduce cramps.",
@@ -104,18 +148,39 @@ const getDashboard = async (req, res) => {
       "Exercise can reduce period pain.",
     ];
 
+    // Update user object with latest period date
+    const userObj = user.toObject
+      ? user.toObject()
+      : { ...user };
+
+    if (!userObj.lastPeriodDate && latestPeriod) {
+      userObj.lastPeriodDate = latestPeriod.startDate;
+    }
+
+    // Count unread notifications
+    const unreadNotificationsCount =
+      await Notification.countDocuments({
+        userId,
+        receiverType: "user",
+        isRead: false,
+      });
+
+    // Send dashboard response
     res.json({
-      user,
+      user: userObj,
       latestPeriod,
       prediction,
       notifications,
+      unreadNotificationsCount,
       hospitals,
       padReviews,
       diet,
       facts,
+      latestMood,
+      latestSymptoms,
     });
   } catch (error) {
-    console.log(error);
+    console.log("Dashboard Error:", error);
 
     res.status(500).json({
       message: "Server Error",

@@ -398,11 +398,13 @@ await mongoose.connect(process.env.MONGO_URI);
 console.log("MongoDB Connected");
 
 
-
-await Article.deleteMany();
-
-
-await Article.insertMany(articles);
+for (const item of articles) {
+    await Article.updateOne(
+        { title: item.title },
+        { $set: item },
+        { upsert: true }
+    );
+}
 
 
 

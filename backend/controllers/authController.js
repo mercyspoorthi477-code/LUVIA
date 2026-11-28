@@ -52,6 +52,7 @@ const registerUser = async (req, res) => {
       token,
       user: {
         id: newUser._id,
+        _id: newUser._id,
         name: newUser.name,
         email: newUser.email,
         age: newUser.age,
@@ -111,6 +112,7 @@ const loginUser = async (req, res) => {
       token,
       user: {
         id: user._id,
+        _id: user._id,
         name: user.name,
         email: user.email,
         age: user.age,

@@ -18,6 +18,7 @@ import ProductReviews from './pages/ProductReviews';
 import Caregiver from './pages/Caregiver';
 import Notifications from './pages/Notifications';
 import ArticleDetails from "./pages/ArticleDetails";
+import Chatbot from "./pages/Chatbot";
 
 function App() {
   return (
@@ -44,14 +45,43 @@ function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route path="/tracker" element={<PeriodTracker />} />
-              <Route path="/mood" element={<MoodTracker />} />
+              <Route
+                path="/tracker"
+                element={
+                  <ProtectedRoute>
+                    <PeriodTracker />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/mood"
+                element={
+                  <ProtectedRoute>
+                    <MoodTracker />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/health" element={<HealthHub />} />
               <Route path="/diet" element={<Diet />} />
               <Route path="/reviews" element={<ProductReviews />} />
-              <Route path="/caregiver" element={<Caregiver />} />
-              <Route path="/notifications" element={<Notifications />} />
-              <Route path="/health" element={<HealthHub />} />
+              <Route
+                path="/caregiver"
+                element={
+                  <ProtectedRoute>
+                    <Caregiver />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/notifications"
+                element={
+                  <ProtectedRoute>
+                    <Notifications />
+                  </ProtectedRoute>
+                }
+              />
+              {/* <Route path="/health" element={<HealthHub />} /> */}
+              <Route path="/chatbot" element={<Chatbot />} />
 
 <Route
   path="/article/:id"

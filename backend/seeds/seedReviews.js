@@ -1,13 +1,13 @@
-const mongoose = require("mongoose");
+// const mongoose = require("mongoose");
 
-require("dotenv").config({
-    path:"../.env"
-});
+const mongoose = require("mongoose");
+require("dotenv").config();
 
 const Review = require("../models/Review");
+// const Review = require("../models/Review");
 
 
-const USER_ID="6887a8f8eab8d3d90b5c7f31";
+const USER_ID = "6b0b26c679e65ae65a88e41f";
 
 
 const reviews=[
@@ -21,7 +21,7 @@ price:399,
 rating:4.8,
 review:"Excellent absorption and comfortable for overnight protection.",
 isSafe:true,
-productLink:"https://www.whisper.co.in/",
+productLink:"https://www.amazon.in/s?k=Whisper+Ultra+Clean+XL%2B",
 pros:[
 "High absorption",
 "Good leak protection",
@@ -42,7 +42,7 @@ price:249,
 rating:4.4,
 review:"Affordable pad with good protection for normal flow.",
 isSafe:true,
-productLink:"https://www.whisper.co.in/",
+productLink:"https://www.amazon.in/s?k=Whisper+Choice+Wings+XL",
 pros:[
 "Affordable",
 "Available everywhere"
@@ -62,7 +62,7 @@ price:280,
 rating:4.5,
 review:"Soft material and comfortable for everyday use.",
 isSafe:true,
-productLink:"https://www.stayfree.in/",
+productLink:"https://www.amazon.in/s?k=Stayfree+Secure+XL",
 pros:[
 "Soft surface",
 "Budget friendly"
@@ -82,7 +82,7 @@ price:350,
 rating:4.6,
 review:"Good dryness and suitable for overnight usage.",
 isSafe:true,
-productLink:"https://www.stayfree.in/",
+productLink:"https://www.amazon.in/s?k=Stayfree+Advanced+Dry+Max",
 pros:[
 "Dry feeling",
 "Good protection"
@@ -102,7 +102,7 @@ price:350,
 rating:4.6,
 review:"Soft pads with comfortable fitting.",
 isSafe:true,
-productLink:"https://www.sofy.in/",
+productLink:"https://www.amazon.in/s?k=Sofy+Bodyfit+XL",
 pros:[
 "Soft",
 "Comfortable fit"
@@ -122,7 +122,7 @@ price:399,
 rating:4.7,
 review:"Ultra thin pads that feel lightweight and comfortable.",
 isSafe:true,
-productLink:"https://nuawoman.com/",
+productLink:"https://www.amazon.in/s?k=Nua+Ultra+Thin+Pads",
 pros:[
 "Ultra thin",
 "Chemical free",
@@ -143,7 +143,7 @@ price:299,
 rating:4.4,
 review:"Natural pads suitable for sensitive skin.",
 isSafe:true,
-productLink:"https://sironaindia.com/",
+productLink:"https://www.amazon.in/s?k=Sirona+Natural+Pads",
 pros:[
 "Skin friendly",
 "Natural material"
@@ -163,7 +163,7 @@ price:349,
 rating:4.6,
 review:"Organic cotton pads with breathable comfort.",
 isSafe:true,
-productLink:"https://carmesi.com/",
+productLink:"https://www.amazon.in/s?k=Carmesi+Organic+Cotton+Pads",
 pros:[
 "Organic cotton",
 "Breathable"
@@ -183,7 +183,7 @@ price:299,
 rating:4.4,
 review:"Plant based pads designed for sensitive skin.",
 isSafe:true,
-productLink:"https://peeesafe.com/",
+productLink:"https://www.amazon.in/s?k=Pee+Safe+Organic+Pads",
 pros:[
 "Natural",
 "Skin friendly"
@@ -203,7 +203,7 @@ price:599,
 rating:4.7,
 review:"Premium organic cotton pads with excellent comfort.",
 isSafe:true,
-productLink:"https://www.getrael.com/",
+productLink:"https://www.amazon.in/s?k=Rael+Organic+Cotton+Pads",
 pros:[
 "Premium quality",
 "Very soft"
@@ -223,7 +223,7 @@ price:399,
 rating:4.5,
 review:"Reusable menstrual cup providing long-lasting protection.",
 isSafe:true,
-productLink:"https://sironaindia.com/",
+productLink:"https://www.amazon.in/s?k=Sirona+Menstrual+Cup",
 pros:[
 "Reusable",
 "Eco friendly",
@@ -244,7 +244,7 @@ price:499,
 rating:4.6,
 review:"Comfortable reusable menstrual cup.",
 isSafe:true,
-productLink:"https://carmesi.com/",
+productLink:"https://www.amazon.in/s?k=Carmesi+Menstrual+Cup",
 pros:[
 "Reusable",
 "Affordable"
@@ -267,15 +267,15 @@ await mongoose.connect(process.env.MONGO_URI);
 console.log("MongoDB Connected");
 
 
-await Review.deleteMany({});
+for (const item of reviews) {
+    await Review.findOneAndUpdate(
+        { productName: item.productName },
+        item,
+        { upsert: true, new: true, runValidators: true }
+    );
+}
 
-console.log("Old reviews deleted");
-
-
-await Review.insertMany(reviews);
-
-
-console.log("New reviews added");
+console.log("Sample reviews added or updated successfully");
 
 
 process.exit();

@@ -1,41 +1,48 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Users, UserPlus, ShieldCheck, Mail, Heart, Check, X, Share2, AlertCircle, Copy } from 'lucide-react';
+import { Users, UserPlus, ShieldCheck, Mail, Phone, Heart, Check, X, Share2, AlertCircle, Copy, Loader2 } from 'lucide-react';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import InputField from '../components/InputField';
+import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
 
 const Caregiver = () => {
-  const [caregivers, setCaregivers] = useState([
-    {
-      id: 'cg-1',
-      name: 'Julian Vance',
-      email: 'julian@wellness.com',
-      relationship: 'Partner',
-      permissions: ['Period Reminders', 'Mood Alerts'],
-      status: 'Active',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=200&q=80'
-    },
-    {
-      id: 'cg-2',
-      name: 'Dr. Ananya Sharma',
-      email: 'dr.ananya@healthclinic.org',
-      relationship: 'Gynecologist',
-      permissions: ['Cycle Logs', 'Emergency Alerts'],
-      status: 'Active',
-      avatar: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=200&q=80'
-    }
-  ]);
+  const { user } = useAuth();
+  const [caregivers, setCaregivers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
+    phone: '',
     relationship: 'Partner',
-    permissions: ['Period Reminders']
+    permissions: ['Period Reminders', 'Cycle Logs']
   });
 
   const [copiedLink, setCopiedLink] = useState(false);
+
+  const fetchCaregivers = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const res = await api.get('/caregiver');
+      setCaregivers(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error('Failed to load caregivers:', err);
+      setError(err.response?.data?.message || 'Unable to load caregiver list.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCaregivers();
+  }, [user]);
 
   const handleTogglePermission = (perm) => {
     if (formData.permissions.includes(perm)) {
@@ -51,33 +58,87 @@ const Caregiver = () => {
     }
   };
 
-  const handleAddCaregiver = (e) => {
+  const handleAddCaregiver = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.email) return;
+    setActionError(null);
 
-    const newCg = {
-      id: 'cg-' + Date.now(),
-      name: formData.name,
-      email: formData.email,
-      relationship: formData.relationship,
-      permissions: formData.permissions,
-      status: 'Active',
-      avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&q=80'
-    };
+    if (!formData.name.trim() || !formData.email.trim() || !formData.phone.trim()) {
+      setActionError('Name, email, and phone number are all required.');
+      return;
+    }
 
-    setCaregivers([...caregivers, newCg]);
-    setAddModalOpen(false);
-    setFormData({ name: '', email: '', relationship: 'Partner', permissions: ['Period Reminders'] });
+    const shareCycle = formData.permissions.includes('Period Reminders') || formData.permissions.includes('Cycle Logs');
+    const shareMood = formData.permissions.includes('Mood Alerts');
+    const shareEmergency = formData.permissions.includes('Emergency Alerts');
+
+    try {
+      setSubmitting(true);
+      const res = await api.post('/caregiver/add', {
+        caregiverName: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        relationship: formData.relationship,
+        shareCycle,
+        shareEmergency,
+        shareMood
+      });
+
+      if (res.data?.caregiver) {
+        setCaregivers([res.data.caregiver, ...caregivers]);
+      } else {
+        await fetchCaregivers();
+      }
+
+      setAddModalOpen(false);
+      setFormData({
+        name: '',
+        email: '',
+        phone: '',
+        relationship: 'Partner',
+        permissions: ['Period Reminders', 'Cycle Logs']
+      });
+    } catch (err) {
+      console.error('Error adding caregiver:', err);
+      setActionError(err.response?.data?.message || 'Failed to add caregiver. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleRemoveCaregiver = (id) => {
-    setCaregivers(caregivers.filter(c => c.id !== id));
+  const handleRemoveCaregiver = async (id) => {
+    if (!window.confirm('Are you sure you want to revoke caregiver access?')) return;
+    try {
+      setActionError(null);
+      await api.delete(`/caregiver/delete/${id}`);
+      setCaregivers(caregivers.filter(c => (c._id || c.id) !== id));
+    } catch (err) {
+      console.error('Error removing caregiver:', err);
+      setActionError(err.response?.data?.message || 'Failed to revoke access. Please try again.');
+    }
   };
 
   const handleCopyShareLink = () => {
-    navigator.clipboard?.writeText('https://luvia.wellness/share/cycle/luna-108');
+    const link = `${window.location.origin}/tracker`;
+    navigator.clipboard?.writeText(link);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 3000);
+  };
+
+  const getGrantedPermissions = (cg) => {
+    if (Array.isArray(cg.permissions) && cg.permissions.length > 0) {
+      return cg.permissions;
+    }
+    const perms = [];
+    if (cg.shareCycle) perms.push('Cycle & Periods');
+    if (cg.shareMood) perms.push('Mood Alerts');
+    if (cg.shareEmergency) perms.push('Emergency Alerts');
+    return perms.length > 0 ? perms : ['General Alerts'];
+  };
+
+  const getAvatar = (cg) => {
+    if (cg.avatar) return cg.avatar;
+    const name = cg.caregiverName || cg.name || 'Caregiver';
+    return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=7C3AED&color=fff&bold=true`;
   };
 
   return (
@@ -102,71 +163,126 @@ const Caregiver = () => {
           variant="primary"
           size="md"
           icon={UserPlus}
-          onClick={() => setAddModalOpen(true)}
+          onClick={() => {
+            setActionError(null);
+            setAddModalOpen(true);
+          }}
         >
           Add Caregiver
         </Button>
       </div>
 
+      {actionError && (
+        <div className="p-4 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-sm flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         
         {/* Caregiver List */}
         <div className="lg:col-span-8 space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {caregivers.map((cg) => (
-              <GlassCard key={cg.id} accent="lunar" className="p-6 space-y-4 flex flex-col justify-between">
-                <div className="space-y-4">
-                  
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={cg.avatar}
-                        alt={cg.name}
-                        className="w-12 h-12 rounded-full object-cover border-2 border-[#B794F4]"
-                      />
-                      <div>
-                        <h3 className="font-display text-lg font-bold text-white">{cg.name}</h3>
-                        <span className="text-xs text-[#67E8F9] font-medium">{cg.relationship}</span>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-bold text-emerald-400 bg-emerald-400/10 px-2.5 py-1 rounded-full border border-emerald-400/20">
-                      {cg.status}
-                    </span>
-                  </div>
+          {loading ? (
+            <div className="flex items-center justify-center p-12 text-[#CBD5E1] gap-2">
+              <Loader2 className="w-5 h-5 animate-spin text-[#B794F4]" />
+              <span>Loading caregivers...</span>
+            </div>
+          ) : error ? (
+            <GlassCard accent="rose" className="p-8 text-center space-y-3">
+              <AlertCircle className="w-8 h-8 text-rose-400 mx-auto" />
+              <p className="text-sm text-rose-200">{error}</p>
+              <Button variant="glass" size="sm" onClick={fetchCaregivers}>
+                Retry
+              </Button>
+            </GlassCard>
+          ) : caregivers.length === 0 ? (
+            <GlassCard accent="lunar" className="p-10 text-center space-y-4">
+              <Users className="w-12 h-12 text-[#B794F4] mx-auto opacity-70" />
+              <h3 className="font-display text-lg font-bold text-white">No Caregivers Connected</h3>
+              <p className="text-xs text-[#CBD5E1] max-w-md mx-auto">
+                You haven't linked any caregivers yet. Add your partner, doctor, or trusted family member to securely share cycle reminders and alerts.
+              </p>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={UserPlus}
+                onClick={() => setAddModalOpen(true)}
+              >
+                Add Your First Caregiver
+              </Button>
+            </GlassCard>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              {caregivers.map((cg) => {
+                const id = cg._id || cg.id;
+                const name = cg.caregiverName || cg.name;
+                const permissions = getGrantedPermissions(cg);
 
-                  <div className="text-xs text-slate-300 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-[#F9A8D4]" />
-                    <span className="truncate">{cg.email}</span>
-                  </div>
-
-                  <div className="space-y-1 pt-2 border-t border-white/10">
-                    <span className="text-[11px] font-bold text-[#CBD5E1] block">Granted Permissions:</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {cg.permissions.map((p, i) => (
-                        <span
-                          key={i}
-                          className="text-[10px] bg-[#B794F4]/20 text-[#B794F4] px-2.5 py-0.5 rounded-full border border-[#B794F4]/30"
-                        >
-                          {p}
+                return (
+                  <GlassCard key={id} accent="lunar" className="p-6 space-y-4 flex flex-col justify-between">
+                    <div className="space-y-4">
+                      
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={getAvatar(cg)}
+                            alt={name}
+                            className="w-12 h-12 rounded-full object-cover border-2 border-[#B794F4]"
+                          />
+                          <div>
+                            <h3 className="font-display text-lg font-bold text-white">{name}</h3>
+                            <span className="text-xs text-[#67E8F9] font-medium">{cg.relationship}</span>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-bold text-emerald-400 bg-emerald-400/10 px-2.5 py-1 rounded-full border border-emerald-400/20">
+                          Active
                         </span>
-                      ))}
+                      </div>
+
+                      <div className="space-y-1.5 text-xs text-slate-300">
+                        <div className="flex items-center gap-1.5">
+                          <Mail className="w-3.5 h-3.5 text-[#F9A8D4] shrink-0" />
+                          <span className="truncate">{cg.email}</span>
+                        </div>
+                        {cg.phone && (
+                          <div className="flex items-center gap-1.5 text-slate-400">
+                            <Phone className="w-3.5 h-3.5 text-[#67E8F9] shrink-0" />
+                            <span className="truncate">{cg.phone}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-1 pt-2 border-t border-white/10">
+                        <span className="text-[11px] font-bold text-[#CBD5E1] block">Granted Permissions:</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {permissions.map((p, i) => (
+                            <span
+                              key={i}
+                              className="text-[10px] bg-[#B794F4]/20 text-[#B794F4] px-2.5 py-0.5 rounded-full border border-[#B794F4]/30"
+                            >
+                              {p}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
                     </div>
-                  </div>
 
-                </div>
-
-                <div className="pt-4 border-t border-white/10 flex justify-end">
-                  <button
-                    onClick={() => handleRemoveCaregiver(cg.id)}
-                    className="text-xs text-rose-400 hover:text-rose-300 transition-colors flex items-center gap-1"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Revoke Access</span>
-                  </button>
-                </div>
-              </GlassCard>
-            ))}
-          </div>
+                    <div className="pt-4 border-t border-white/10 flex justify-end">
+                      <button
+                        onClick={() => handleRemoveCaregiver(id)}
+                        className="text-xs text-rose-400 hover:text-rose-300 transition-colors flex items-center gap-1"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Revoke Access</span>
+                      </button>
+                    </div>
+                  </GlassCard>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Right Sidebar: Shareable Link & Privacy Guarantee */}
@@ -234,6 +350,13 @@ const Caregiver = () => {
                   Connect New Caregiver
                 </h3>
 
+                {actionError && (
+                  <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{actionError}</span>
+                  </div>
+                )}
+
                 <form onSubmit={handleAddCaregiver} className="space-y-4">
                   <InputField
                     label="Caregiver Name"
@@ -251,6 +374,16 @@ const Caregiver = () => {
                     placeholder="caregiver@email.com"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    required
+                  />
+
+                  <InputField
+                    label="Phone Number"
+                    name="phone"
+                    type="tel"
+                    placeholder="+1 (555) 000-0000"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     required
                   />
 
@@ -286,8 +419,8 @@ const Caregiver = () => {
                     </div>
                   </div>
 
-                  <Button type="submit" variant="primary" size="md" fullWidth>
-                    Send Caregiver Invitation
+                  <Button type="submit" variant="primary" size="md" fullWidth disabled={submitting}>
+                    {submitting ? 'Connecting Caregiver...' : 'Send Caregiver Invitation'}
                   </Button>
                 </form>
               </GlassCard>

@@ -149,9 +149,13 @@ await mongoose.connect(process.env.MONGO_URI);
 console.log("MongoDB Connected");
 
 
-await Diet.deleteMany();
-
-await Diet.insertMany(diets);
+for (const item of diets) {
+    await Diet.findOneAndUpdate(
+        { symptom: item.symptom },
+        item,
+        { upsert: true, new: true }
+    );
+}
 
 
 console.log("Diet data seeded successfully");

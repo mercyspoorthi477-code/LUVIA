@@ -1,93 +1,23 @@
-const express=require("express");
-const router=express.Router();
-
-const Review=require("../models/Review");
-
+const express = require("express");
+const router = express.Router();
+const { protect } = require("../middleware/authMiddleware");
+const {
+  addReview,
+  getAllReviews,
+  updateReview,
+  deleteReview,
+} = require("../controllers/reviewController");
 
 // GET ALL REVIEWS
+router.get("/", getAllReviews);
 
-router.get("/",async(req,res)=>{
+// ADD REVIEW (Protected)
+router.post("/", protect, addReview);
 
-try{
+// UPDATE REVIEW (Protected)
+router.put("/:id", protect, updateReview);
 
-const reviews=await Review.find();
+// DELETE REVIEW (Protected)
+router.delete("/:id", protect, deleteReview);
 
-res.status(200).json(reviews);
-
-
-}
-catch(error){
-
-res.status(500).json({
-message:error.message
-});
-
-}
-
-});
-
-
-
-
-// ADD REVIEW
-
-router.post("/",async(req,res)=>{
-
-try{
-
-
-const review=await Review.create(req.body);
-
-
-res.status(201).json({
-
-message:"Review added successfully",
-review
-
-});
-
-
-}
-catch(error){
-
-res.status(500).json({
-message:error.message
-});
-
-}
-
-});
-
-
-
-
-
-// DELETE REVIEW
-
-router.delete("/:id",async(req,res)=>{
-
-try{
-
-await Review.findByIdAndDelete(req.params.id);
-
-
-res.json({
-message:"Review deleted"
-});
-
-
-}
-catch(error){
-
-res.status(500).json({
-message:error.message
-});
-
-}
-
-});
-
-
-
-
-module.exports=router;
+module.exports = router;

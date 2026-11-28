@@ -15,7 +15,8 @@ import {
   X,
   User,
   Sparkles,
-  LayoutDashboard
+  LayoutDashboard,
+  MessageCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Button from './Button';
@@ -45,6 +46,7 @@ const Navbar = () => {
     { name: 'Product Reviews', path: '/reviews', icon: ShoppingBag },
     { name: 'Caregiver', path: '/caregiver', icon: Users },
     { name: 'Notifications', path: '/notifications', icon: Bell },
+    { name: "Luna AI", path: "/chatbot", icon: MessageCircle }
   ];
 
   const handleLogout = () => {
